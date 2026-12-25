@@ -133,19 +133,19 @@ it permanently, since its `expirationTime` is set to now + 6 hours immediately a
 | `INT64` | 64-bit integer |
 | `FLOAT64` | double |
 | `NUMERIC(p,s)` | decimal128 (default precision 38, scale 9) |
-| `BIGNUMERIC(p,s)` | decimal256 (default precision 76, scale 38) |
+| `BIGNUMERIC(p,s)` | decimal128(p,s) when declared with p up to 38, otherwise utf8, the exact digits |
 | `STRING`, `GEOGRAPHY`, `JSON` | utf8 |
-| `BYTES` | binary |
+| `BYTES` | utf8, base64 |
 | `DATE` | date32 |
 | `DATETIME` | timestamp, microsecond, no time zone |
 | `TIMESTAMP` | timestamp, microsecond, UTC |
-| `TIME` | time64, microsecond |
+| `TIME` | utf8, such as `12:34:56.789` |
 | `ARRAY` | list |
 | `STRUCT`, `RANGE` | struct |
 
-**BIGNUMERIC limitation**: DuckDB's Arrow ingest has no decimal256 type, so a `BIGNUMERIC` column
-fails ingest with DuckDB's own error. Work around it with `query:` and an explicit cast --
-`cast(col as string)` or `cast(col as numeric)` -- to bring the value in as a type DuckDB accepts.
+**`BIGNUMERIC`, `BYTES` and `TIME`** have no type of their own in pz, so they arrive as text, inside arrays
+and structs too. A `BIGNUMERIC` read as text cannot be an incremental cursor, because text does not sort
+like a number; `cast(col as numeric)` in a `query:` read keeps it a number.
 
 **Views are refused.** The Storage Read API cannot read a view or materialized view; reading one
 directly fails naming the view, with the hint to use `query: select * from <view>` instead, which

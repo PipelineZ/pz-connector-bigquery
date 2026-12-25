@@ -42,7 +42,8 @@ internal sealed class BqSource : ISource
     public async ValueTask<DatasetSchema> GetSchemaAsync(DatasetSpec spec, CancellationToken ct)
     {
         var table = await ResolveTableAsync(spec, ct).ConfigureAwait(false);
-        return await ResolveSchemaAsync(spec, table, ct).ConfigureAwait(false);
+        var schema = await ResolveSchemaAsync(spec, table, ct).ConfigureAwait(false);
+        return new DatasetSchema(BqLoadableTypes.Convert(schema.Schema));
     }
 
     public async ValueTask<IReadOnlyList<IDatasetPartition>> PlanReadAsync(DatasetSpec spec, ReadHints hints, CancellationToken ct)

@@ -114,12 +114,10 @@ public sealed class BqSourceBehaviorTests
         Assert.Equal(38, numeric.Precision);
         Assert.Equal(9, numeric.Scale);
 
-        var bignumeric = Assert.IsType<Decimal256Type>(FieldOf(schema, "bignumeric_col").DataType);
-        Assert.Equal(76, bignumeric.Precision);
-        Assert.Equal(38, bignumeric.Scale);
+        Assert.Equal(ArrowTypeId.String, FieldOf(schema, "bignumeric_col").DataType.TypeId);
 
         Assert.Equal(ArrowTypeId.String, FieldOf(schema, "string_col").DataType.TypeId);
-        Assert.Equal(ArrowTypeId.Binary, FieldOf(schema, "bytes_col").DataType.TypeId);
+        Assert.Equal(ArrowTypeId.String, FieldOf(schema, "bytes_col").DataType.TypeId);
         Assert.Equal(ArrowTypeId.Date32, FieldOf(schema, "date_col").DataType.TypeId);
 
         // Timezone is deliberately not asserted here: the emulator's own choice differs from
@@ -128,8 +126,7 @@ public sealed class BqSourceBehaviorTests
         var datetime = Assert.IsType<TimestampType>(FieldOf(schema, "datetime_col").DataType);
         Assert.Equal(TimeUnit.Microsecond, datetime.Unit);
 
-        var time = Assert.IsType<Time64Type>(FieldOf(schema, "time_col").DataType);
-        Assert.Equal(TimeUnit.Microsecond, time.Unit);
+        Assert.Equal(ArrowTypeId.String, FieldOf(schema, "time_col").DataType.TypeId);
 
         var timestamp = Assert.IsType<TimestampType>(FieldOf(schema, "timestamp_col").DataType);
         Assert.Equal(TimeUnit.Microsecond, timestamp.Unit);

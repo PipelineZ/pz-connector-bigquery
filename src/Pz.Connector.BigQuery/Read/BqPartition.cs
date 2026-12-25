@@ -53,7 +53,7 @@ internal sealed class BqPartition(ReadOnlyMemory<byte> serializedSchema, string 
                 yield break;
             }
 
-            yield return BqColumnOrder.Reorder(enumerator.Current, hintOrder);
+            yield return BqLoadableTypes.Convert(BqColumnOrder.Reorder(enumerator.Current, hintOrder));
         }
     }
 }
