@@ -58,7 +58,7 @@ public sealed class BqConnector : IConnector, ISourceConnector, ISinkConnector
             "project": { "type": "string" },
             "auth": { "type": "string", "enum": ["service_account", "adc", "none"] },
             "key_file": { "type": "string" },
-            "key_json": { "type": "string" },
+            "key_json": { "type": "string", "writeOnly": true },
             "location": { "type": "string" },
             "staging_dataset": { "type": "string" },
             "endpoint": { "type": "string" },
