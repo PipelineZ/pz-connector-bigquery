@@ -58,7 +58,7 @@ jobs:
           # this build needs (NETSDK1112), even though the same restore run standalone does.
           dotnet restore src/Pz.Connector.BigQuery -r linux-x64
           dotnet publish src/Pz.Connector.BigQuery -c Release -r linux-x64 --no-restore
-          dotnet pack src/Pz.Connector.BigQuery -c Release -o packages
+          dotnet pack src/Pz.Connector.BigQuery -c Release -p:PzRuntimeIdentifiers=linux-x64 -o packages
           ls packages
           VERSION="$(ls packages/Pz.Connector.BigQuery.*.nupkg | sed -E 's|.*/Pz\.Connector\.BigQuery\.(.*)\.nupkg|\1|')"
           echo "PKG_VERSION=${VERSION}" >> "$GITHUB_ENV"
