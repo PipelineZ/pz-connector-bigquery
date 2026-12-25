@@ -207,25 +207,6 @@ public sealed class BqSinkBehaviorTests
         Assert.Empty(leaked);
     }
 
-    // No batch is written here: evolve is refused at BeginWriteAsync, before a session (and
-    // therefore a spool) exists at all -- offline coverage for exactly this
-    // (BqWriteSessionTests.Evolve_is_refused_at_BeginWriteAsync_with_no_network_call) also proves no
-    // network call is made; here the target's continued absence is the docker-observable half.
-    [SkippableFact]
-    public async Task Evolve_is_refused_at_BeginWriteAsync_before_any_table_exists()
-    {
-        var table = BqFixture.NewName("evolve");
-        var sink = await OpenSinkAsync();
-        var spec = Spec(table, schemaPolicy: "evolve");
-
-        var ex = await Assert.ThrowsAsync<PzConnectorException>(
-            async () => await sink.BeginWriteAsync(spec, IdName, CancellationToken.None));
-
-        Assert.False(ex.IsTransient);
-        Assert.Contains("PZBQ0305", ex.Message);
-        Assert.False(await _bq.TableExistsAsync(table));
-    }
-
     [SkippableFact]
     public async Task Spool_rolling_lands_every_row_across_multiple_load_jobs()
     {

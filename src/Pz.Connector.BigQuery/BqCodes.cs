@@ -31,7 +31,7 @@ internal static class BqCodes
     public const string Write_ReservedColumnSeq = "PZBQ0302";
     public const string Write_UnsupportedArrowType = "PZBQ0303";
     public const string Write_SchemaMismatch = "PZBQ0304";
-    public const string Write_SchemaEvolveUnsupported = "PZBQ0305";
+    // PZBQ0305 is retired: it refused schema_policy: evolve, which is supported now.
     public const string Write_BadWriteMode = "PZBQ0306";
     public const string Write_BadOutputOption = "PZBQ0307";
     public const string Write_NullArrayElement = "PZBQ0308";
@@ -60,7 +60,7 @@ internal static class BqCodes
         Read_PermissionDenied, Read_BadDatasetOption,
 
         Write_MergeKeyMissing, Write_ReservedColumnSeq, Write_UnsupportedArrowType, Write_SchemaMismatch,
-        Write_SchemaEvolveUnsupported, Write_BadWriteMode, Write_BadOutputOption, Write_NullArrayElement,
+        Write_BadWriteMode, Write_BadOutputOption, Write_NullArrayElement,
 
         Remote_Transient, Remote_TransientService, Remote_QuotaExceeded, Remote_Unauthenticated, Remote_PermissionDenied,
         Remote_NotFound, Remote_InvalidQuery, Remote_GrpcTransient, Remote_Other,

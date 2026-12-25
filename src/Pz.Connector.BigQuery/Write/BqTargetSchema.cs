@@ -2,8 +2,7 @@ namespace Pz.Connector.BigQuery;
 
 /// <summary>Compares a write's mapped schema against the target table's current schema
 /// (<c>tables.get</c>), producing the mismatch lines <c>PZBQ0304</c> lists verbatim. Read-only: this
-/// never decides whether to create or evolve anything, only whether the two schemas can coexist as
-/// they stand.</summary>
+/// says what is wrong and what could be added, and the session acts on it.</summary>
 internal static class BqTargetSchema
 {
     /// <summary>One line per incompatibility, in <paramref name="wanted"/> column order; empty when
@@ -16,6 +15,15 @@ internal static class BqTargetSchema
         var mismatches = new List<string>();
         DiffFields(existing.Fields ?? [], wanted.Fields ?? [], prefix: "", mismatches);
         return mismatches;
+    }
+
+    /// <summary>The columns <c>schema_policy: evolve</c> may add: those the target lacks, except merge
+    /// keys. Every existing row would hold a null in an added key, so the merge would insert them all
+    /// again. A field missing inside a RECORD is not one of them, since DDL cannot add it.</summary>
+    public static IReadOnlyList<BqFieldSchema> Addable(BqTableSchema existing, BqTableSchema wanted, IReadOnlyList<string> keys)
+    {
+        var present = (existing.Fields ?? []).Select(f => f.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return (wanted.Fields ?? []).Where(f => !present.Contains(f.Name) && !keys.Contains(f.Name, StringComparer.Ordinal)).ToList();
     }
 
     // Recurses into RECORD fields, naming a nested mismatch by its dotted path. A subfield present

@@ -308,21 +308,83 @@ public sealed class BqWriteSessionTests
         Assert.False(spool.IsOpen);
     }
 
-    [Fact]
-    public async Task Evolve_is_refused_at_BeginWriteAsync_with_no_network_call()
+    /// <summary>The SQL of every job the commit submitted, kept in <paramref name="jobs"/> even when it throws.</summary>
+    private static async Task CommitAsync(List<string> jobs, string mode, string policy, string targetFields, params string[] keys)
     {
         var cfg = Config();
         var handler = new FakeHandler();
-        var rest = RestClient(handler, cfg);
-        var sink = new BqSink(cfg, rest, BqRedactor.None, NullLogger.Instance, TimeProvider.System);
-        var spec = new OutputSpec("bigquery", "e2e.t1", "append", "evolve", new Dictionary<string, object?>());
+        handler.Add(HttpMethod.Post, "/bigquery/v2/projects/p/datasets/e2e/tables", 200, "{}");
+        handler.Add(HttpMethod.Get, "/bigquery/v2/projects/p/datasets/e2e/tables/t1", 200,
+            $$$"""{"tableReference":{"projectId":"p","datasetId":"e2e","tableId":"t1"},"schema":{"fields":[{{{targetFields}}}]}}""");
+        handler.Add(HttpMethod.Post, "/bigquery/v2/projects/p/jobs", 200,
+            """{"jobReference":{"projectId":"p","jobId":"commit1"},"status":{"state":"DONE"}}""");
+        var sink = new BqSink(cfg, RestClient(handler, cfg), BqRedactor.None, NullLogger.Instance, TimeProvider.System);
+        var spec = new OutputSpec("bigquery", "e2e.t1", mode, policy, new Dictionary<string, object?>()) { Keys = keys };
+        try
+        {
+            await using var session = await sink.BeginWriteAsync(spec, Schema, CancellationToken.None);
+            await session.CommitAsync(CancellationToken.None);
+        }
+        finally
+        {
+            foreach (var job in handler.Requests.Where(r => r.Method == HttpMethod.Post && r.Url.AbsolutePath.EndsWith("/jobs", StringComparison.Ordinal)))
+            {
+                using var body = JsonDocument.Parse(job.Body);
+                jobs.Add(body.RootElement.GetProperty("configuration").GetProperty("query").GetProperty("query").GetString()!);
+            }
+        }
+    }
 
-        var ex = await Assert.ThrowsAsync<PzConnectorException>(
-            async () => await sink.BeginWriteAsync(spec, Schema, CancellationToken.None));
+    [Theory]
+    [InlineData("append", "insert into")]
+    [InlineData("merge", "merge")]
+    public async Task Evolve_adds_the_missing_column_in_its_own_job_before_the_write(string mode, string write)
+    {
+        var sql = new List<string>();
+        await CommitAsync(sql, mode, "evolve", """{"name":"id","type":"INTEGER"}""", mode == "merge" ? ["id"] : []);
+        Assert.Equal(2, sql.Count);
+        Assert.Equal("alter table `p`.`e2e`.`t1` add column if not exists `name` STRING", sql[0]);
+        Assert.StartsWith(write, sql[1]);
+    }
 
+    [Fact]
+    public async Task Evolve_adds_nothing_when_nothing_is_missing_or_the_table_is_replaced()
+    {
+        List<string> complete = [], replaced = [];
+        await CommitAsync(complete, "append", "evolve", """{"name":"id","type":"INTEGER"},{"name":"name","type":"STRING"}""");
+        await CommitAsync(replaced, "replace", "evolve", """{"name":"id","type":"INTEGER"}""");
+        Assert.StartsWith("insert into", Assert.Single(complete));
+        Assert.StartsWith("select", Assert.Single(replaced));
+    }
+
+    [Theory]
+    [InlineData("merge", "evolve", """{"name":"name","type":"STRING"}""")] // the key is missing
+    [InlineData("append", "evolve", """{"name":"id","type":"STRING"}""")] // name could be added, id is wrong
+    [InlineData("append", "fail_on_change", """{"name":"id","type":"INTEGER"}""")]
+    public async Task A_target_that_cannot_be_evolved_is_refused_and_not_touched(string mode, string policy, string fields)
+    {
+        var sql = new List<string>();
+        var ex = await Assert.ThrowsAsync<PzConnectorException>(() => CommitAsync(sql, mode, policy, fields, mode == "merge" ? ["id"] : []));
+        Assert.Contains("PZBQ0304", ex.Message);
+        Assert.Contains("evolve", ex.Message);
         Assert.False(ex.IsTransient);
-        Assert.Contains("PZBQ0305", ex.Message);
-        Assert.Empty(handler.Requests);
+        Assert.Empty(sql);
+    }
+
+    [Fact]
+    public void Added_columns_are_spelled_in_GoogleSQL_at_any_depth()
+    {
+        BqFieldSchema F(string name, string type, string mode = "NULLABLE", string? p = null, string? s = null, params BqFieldSchema[] fields) =>
+            new(name, type, mode, p, s, fields);
+
+        Assert.Equal(
+            "alter table `p`.`d`.`t` add column if not exists `f` FLOAT64, add column if not exists `n` NUMERIC(10, 2), "
+            + "add column if not exists `tags` ARRAY<STRING>, add column if not exists `m` ARRAY<STRUCT<`key` STRING, `value` STRUCT<`ok` BOOL>>>",
+            BqSql.AddColumns(new TableRef("p", "d", "t"),
+            [
+                F("f", "FLOAT"), F("n", "NUMERIC", p: "10", s: "2"), F("tags", "STRING", "REPEATED"),
+                F("m", "RECORD", "REPEATED", null, null, F("key", "STRING"), F("value", "RECORD", "NULLABLE", null, null, F("ok", "BOOLEAN"))),
+            ]));
     }
 
     [Theory]
