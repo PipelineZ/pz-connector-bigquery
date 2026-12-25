@@ -18,9 +18,9 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Pz.Connectors.Sdk" Version="0.22.0" />
-    <PackageReference Include="Pz.Connectors.Abstractions" Version="0.22.0" />
-    <PackageReference Include="Google.Cloud.BigQuery.Storage.V1" Version="3.19.0" />
+    <PackageReference Include="Pz.Connectors.Sdk" Version="0.31.1" />
+    <PackageReference Include="Pz.Connectors.Abstractions" Version="0.31.1" />
+    <PackageReference Include="Google.Cloud.BigQuery.Storage.V1" Version="3.20.0" />
   </ItemGroup>
 
   <ItemGroup>
