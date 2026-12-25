@@ -79,7 +79,8 @@ internal static partial class BqRowRestriction
                 RequireCanonical(NumericPattern, canonical, column, type);
                 return $"NUMERIC '{canonical}'";
 
-            case Decimal256Type:
+            // A wider one is read as text, and the highest value of a text column is not the highest number.
+            case Decimal256Type { Precision: <= 38 }:
                 RequireCanonical(NumericPattern, canonical, column, type);
                 return $"BIGNUMERIC '{canonical}'";
 

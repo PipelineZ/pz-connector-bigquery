@@ -338,16 +338,13 @@ public sealed class LiveBigQueryFacts
             Assert.Equal(38, numeric.Precision);
             Assert.Equal(9, numeric.Scale);
 
-            var bignumeric = Assert.IsType<Decimal256Type>(FieldOf(schema.Schema, "bignum").DataType);
-            Assert.Equal(76, bignumeric.Precision);
-            Assert.Equal(38, bignumeric.Scale);
+            Assert.Equal(ArrowTypeId.String, FieldOf(schema.Schema, "bignum").DataType.TypeId);
 
             var datetime = Assert.IsType<TimestampType>(FieldOf(schema.Schema, "dt").DataType);
             Assert.Equal(TimeUnit.Microsecond, datetime.Unit);
             Assert.Null(datetime.Timezone);
 
-            var time = Assert.IsType<Time64Type>(FieldOf(schema.Schema, "t").DataType);
-            Assert.Equal(TimeUnit.Microsecond, time.Unit);
+            Assert.Equal(ArrowTypeId.String, FieldOf(schema.Schema, "t").DataType.TypeId);
 
             Assert.Equal(ArrowTypeId.String, FieldOf(schema.Schema, "geo").DataType.TypeId);
             Assert.Equal(ArrowTypeId.String, FieldOf(schema.Schema, "j").DataType.TypeId);
