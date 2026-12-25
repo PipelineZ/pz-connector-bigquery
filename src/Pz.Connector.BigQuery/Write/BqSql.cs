@@ -14,6 +14,27 @@ internal static class BqSql
     public static string Append(TableRef target, TableRef staging, IReadOnlyList<string> cols) =>
         $"insert into {target.Quoted} ({ColumnList(cols)}) {Select(staging, cols)}";
 
+    /// <summary>Added columns are nullable (an array is empty instead), and existing rows read so. DDL and
+    /// not <c>tables.patch</c>: a patch replaces the whole schema, and would drop what this connector does
+    /// not model, such as descriptions and policy tags. <c>if not exists</c> lets two writers add the same
+    /// column.</summary>
+    public static string AddColumns(TableRef target, IReadOnlyList<BqFieldSchema> fields) =>
+        $"alter table {target.Quoted} {string.Join(", ", fields.Select(f => $"add column if not exists {TableRef.QuoteIdentifier(f.Name!)} {DdlType(f)}"))}";
+
+    private static string DdlType(BqFieldSchema field)
+    {
+        var type = field.Type switch
+        {
+            "INTEGER" => "INT64",
+            "FLOAT" => "FLOAT64",
+            "BOOLEAN" => "BOOL",
+            "RECORD" => $"STRUCT<{string.Join(", ", field.Fields!.Select(f => $"{TableRef.QuoteIdentifier(f.Name!)} {DdlType(f)}"))}>",
+            var other when field.Precision is not null => $"{other}({field.Precision}, {field.Scale ?? "0"})",
+            var other => other!,
+        };
+        return field.Mode == "REPEATED" ? $"ARRAY<{type}>" : type;
+    }
+
     /// <summary>The query a query-destination job (append when the target is missing, or replace)
     /// runs against the staging table.</summary>
     public static string Select(TableRef staging, IReadOnlyList<string> cols) =>

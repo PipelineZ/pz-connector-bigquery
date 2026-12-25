@@ -222,11 +222,16 @@ Every mapped column is `NULLABLE`; `MaxTextLengths` is ignored (`STRING` is unbo
 
 ### Schema policy
 
-Only `fail_on_change` (the default) is supported: when the target already exists, every write
-column must be present with a compatible type and mode, or the write is refused listing every
-mismatch. `schema_policy: evolve` is refused outright -- align the target by hand, or drop it and
-let the sink recreate it. An extra column the write doesn't mention is left alone (`NULL` on
-insert, kept as-is on merge update).
+- **`fail_on_change`** (the default): when the target already exists, every write column must be present
+  with a compatible type and mode, or the write is refused listing every mismatch (`PZBQ0304`).
+- **`evolve`**: the same comparison, but a missing column is added with `alter table ... add column`
+  instead of refused. Existing rows read null in it (an empty array for a repeated one). It never changes a
+  column's type, never drops a column, cannot add a field inside an existing `RECORD`, and refuses a missing
+  merge key: every existing row would hold a null key, so the merge would insert them all again. If anything
+  else is wrong, nothing is added. If the write then fails, the new, empty columns stay; the next run finds
+  them and carries on.
+
+An extra column the write doesn't mention is left alone (`NULL` on insert, kept as-is on merge update).
 
 ### Cost
 
@@ -268,7 +273,6 @@ Every failure is `bigquery: PZBQ####: <redacted text>`.
 | `PZBQ0302` | the write schema uses the reserved column name `_pz_seq` |
 | `PZBQ0303` | an Arrow column type has no BigQuery mapping |
 | `PZBQ0304` | the existing target's schema doesn't match the write (`fail_on_change`) |
-| `PZBQ0305` | `schema_policy: evolve` was requested; only `fail_on_change` is supported |
 | `PZBQ0306` | an unsupported write mode reached the sink (only `append`/`replace`/`merge`) |
 | `PZBQ0307` | a write output option is unknown or invalid |
 | `PZBQ0308` | a list cell holds a null element, or a map cell a null key; BigQuery arrays cannot hold NULL -- filter them in the pipeline, e.g. `list_filter(col, x -> x is not null)` |

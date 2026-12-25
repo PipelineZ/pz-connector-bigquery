@@ -292,9 +292,8 @@ internal sealed class BqWriteSession : ISinkWriteSession
     /// <summary><c>tables.get</c> on the target: missing (returns false) leaves creation to the
     /// caller's query-destination job; present checks the write schema against it
     /// (<see cref="BqTargetSchema.Diff"/>), refusing any mismatch with every offending column named
-    /// (<c>PZBQ0304</c>) -- the evolve policy never reaches this method, since
-    /// <c>BqSink.BeginWriteAsync</c> already refused it before any network call, before the spool
-    /// even exists.</summary>
+    /// (<c>PZBQ0304</c>). Under <c>evolve</c> a missing column is added instead of refused, and only once
+    /// nothing else is wrong. Not for replace: <c>WRITE_TRUNCATE</c> brings the schema with it.</summary>
     private async Task<bool> EnsureTargetAsync(CancellationToken ct)
     {
         var existing = await _rest.GetTableAsync(_target, ct).ConfigureAwait(false);
@@ -304,14 +303,23 @@ internal sealed class BqWriteSession : ISinkWriteSession
         }
 
         var existingSchema = existing.Schema ?? new BqTableSchema([]);
-        var mismatches = BqTargetSchema.Diff(existingSchema, _targetWantedSchema);
+        var evolve = string.Equals(_spec.SchemaPolicy, "evolve", StringComparison.OrdinalIgnoreCase);
+        var added = evolve ? BqTargetSchema.Addable(existingSchema, _targetWantedSchema, _spec.Mode == "merge" ? _spec.Keys : []) : [];
+        var mismatches = BqTargetSchema.Diff(existingSchema with { Fields = [.. existingSchema.Fields ?? [], .. added] }, _targetWantedSchema);
         if (mismatches.Count > 0)
         {
             throw new PzConnectorException(
                 BqCodes.Message(BqCodes.Write_SchemaMismatch, _redactor,
                     $"output '{_spec.Output}': the target table {_target.Quoted} does not match the write schema: "
-                    + $"{string.Join("; ", mismatches)} -- align the target by hand, or drop it and let the sink recreate it"),
+                    + $"{string.Join("; ", mismatches)} -- "
+                    + (evolve ? "schema_policy 'evolve' only adds columns that are not merge keys; " : "schema_policy 'evolve' adds missing columns; ")
+                    + "align the target by hand, or drop it and let the sink recreate it"),
                 isTransient: false);
+        }
+
+        if (added.Count > 0 && _spec.Mode != "replace")
+        {
+            await RunDmlAsync(BqSql.AddColumns(_target, added), ct).ConfigureAwait(false);
         }
 
         return true;
